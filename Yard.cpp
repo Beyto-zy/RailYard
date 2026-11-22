@@ -43,12 +43,15 @@ bool parseTrack(const std::string &name, int &track)
 Yard::Yard(int _numSidings, int _sidingCapacity, int _loopCapacity)
     : sidings(nullptr), numSidings(_numSidings), sidingCapacity(_sidingCapacity),
       loopCapacity(_loopCapacity), trainSize(0), departed(0), moves(0)
-{
+{   
+    if(numSidings > 0) sidings = new WagonStack[numSidings];
     // TODO: Allocate numSidings empty sidings.
 }
 
 Yard::~Yard()
 {
+    delete[] sidings;
+    sidings = nullptr;
     // TODO: Free the array of sidings. This must also work for a yard that is not built.
 }
 
@@ -58,26 +61,70 @@ Yard::Yard(const Yard &other)
 {
     // TODO: Deep copy: every siding, the loop, the arrival track and all counters.
     //  A copy of a yard that is not built is not built.
-    (void)other;
+    this->numSidings = other.numSidings;
+    this->sidingCapacity = other.sidingCapacity;
+    this->loopCapacity = other.loopCapacity;
+    this->trainSize = other.trainSize;
+    this->departed = other.departed;
+    this->moves = other.moves;
+    loop = other.loop;
+    arrival = other.arrival;
+    sidings = nullptr;
+
+    if(other.sidings != nullptr && numSidings > 0){
+        sidings = new WagonStack[numSidings];
+        for(int i = 0; i < numSidings; i++){
+            sidings[i] = other.sidings[i];
+        }
+    }      
 }
 
 Yard &Yard::operator=(const Yard &other)
 {
     // TODO: Deep copy. The old sidings must not leak, y = y must change nothing, and it
     //  must work when other (or *this) is not built.
-    (void)other;
+    if (this == &other) return *this;
+    delete[] sidings;
+    sidings = nullptr;
+
+    this->numSidings = other.numSidings;
+    this->sidingCapacity = other.sidingCapacity;
+    this->loopCapacity = other.loopCapacity;
+    this->trainSize = other.trainSize;
+    this->departed = other.departed;
+    this->moves = other.moves;
+    loop = other.loop;
+    arrival = other.arrival;
+    sidings = nullptr;
+
+    if(other.sidings != nullptr && numSidings > 0){
+        sidings = new WagonStack[numSidings];
+        for(int i = 0; i < numSidings; i++){
+            sidings [i] = other.sidings[i];
+        }
+    }
     return *this;
 }
 
 bool Yard::hasTrack(int track) const
-{
+{   
+
     // TODO: A, D, the sidings 1 .. numSidings, and L only if loopCapacity > 0.
-    (void)track;
+    if(track == 'A' || track == 'D') return true;
+    if(track == 'L' && loopCapacity > 0) return true;
+    if(track >= 1 && track <= numSidings){
+        return true;
+    }
     return false;
 }
 
 bool Yard::isIdle() const
 {
+    if (!isBuilt()) return true;
+    for(int i = 0; i < numSidings; i++){
+        if(!sidings[i].isEmpty()) return false;
+    }
+    if(!arrival.isEmpty() || !loop.isEmpty()) return false;
     // TODO: true if A, every siding and the loop are empty.
     return true;
 }
@@ -85,6 +132,8 @@ bool Yard::isIdle() const
 bool Yard::isAssembled() const
 {
     // TODO: true if a train has arrived and all of its wagons are in D.
+    if(trainSize == 0) return false;
+    if(trainSize > 0 && trainSize == departed) return true;
     return false;
 }
 
@@ -92,16 +141,22 @@ void Yard::loadTrain(const int *wagons, int n)
 {
     // TODO: The wagons enter A in the given order (wagons[0] is the front).
     //  trainSize = n, departed = 0, moves = 0.
-    (void)wagons;
-    (void)n;
+    if(!isIdle() || !isBuilt() || sidings == nullptr) return;
+
+    arrival.clear();
+    departed = 0;
+    moves = 0;
+    trainSize = n;
+    for(int i = 0; i < n; i++){
+        arrival.enqueue(wagons[i]);
+    }
+    return;
 }
 
 bool Yard::movable(int track, int &wagon) const
 {
+    
     // TODO: The front of A or L, or the top of a siding. false if there is none.
-    (void)track;
-    (void)wagon;
-    return false;
 }
 
 MoveResult Yard::check(int from, int to) const
@@ -112,9 +167,7 @@ MoveResult Yard::check(int from, int to) const
     //   3. there is a wagon on 'from'              -> SOURCE_EMPTY
     //   4. to D: the wagon is nextWagon()          -> WRONG_WAGON
     //   5. to a siding or the loop: it has room    -> TARGET_FULL
-    (void)from;
-    (void)to;
-    return NO_SUCH_TRACK;
+    
 }
 
 MoveResult Yard::move(int from, int to)
