@@ -110,8 +110,8 @@ bool Yard::hasTrack(int track) const
 {   
 
     // TODO: A, D, the sidings 1 .. numSidings, and L only if loopCapacity > 0.
-    if(track == 'A' || track == 'D') return true;
-    if(track == 'L' && loopCapacity > 0) return true;
+    if(track == TRACK_A || track == TRACK_D) return true;
+    if(track == TRACK_L && loopCapacity > 0) return true;
     if(track >= 1 && track <= numSidings){
         return true;
     }
@@ -155,12 +155,36 @@ void Yard::loadTrain(const int *wagons, int n)
 
 bool Yard::movable(int track, int &wagon) const
 {
+    if(!hasTrack(track) || track == TRACK_D) return false; 
     
+    if(track == TRACK_A) return arrival.peek(wagon);
+
+    if(track == TRACK_L) return loop.peek(wagon);
+
+    return sidings[track - 1].peek(wagon);
     // TODO: The front of A or L, or the top of a siding. false if there is none.
 }
 
 MoveResult Yard::check(int from, int to) const
 {
+    if(!hasTrack(from) || !hasTrack(to)) return NO_SUCH_TRACK; 
+    if (from == TRACK_D || to == TRACK_A || from == to) return ILLEGAL_MOVE;
+    int wagon;
+
+
+    if(!movable(from, wagon)) return SOURCE_EMPTY;
+
+    if(to == TRACK_D){
+        if(wagon != nextWagon()) return WRONG_WAGON;
+    }
+
+    if(to == TRACK_L){
+        if(loop.size() >= loopCapacity) return TARGET_FULL;
+    } 
+
+    if(to >= 1 && sidings[to - 1].size() >= sidingCapacity) return TARGET_FULL;
+
+    return MOVE_OK;
     // TODO: The checks in the order of MoveResult (Section 1.2):
     //   1. both tracks exist in this yard          -> NO_SUCH_TRACK
     //   2. not from D, not to A, not from == to    -> ILLEGAL_MOVE
@@ -172,12 +196,37 @@ MoveResult Yard::check(int from, int to) const
 
 MoveResult Yard::move(int from, int to)
 {
+    MoveResult res = check(from, to);
+    if(res != MOVE_OK) return res;
+
+    int wagon;
+
+    if(from == TRACK_A){ 
+        arrival.dequeue(wagon);
+    }
+    else if(from == TRACK_L){
+        loop.dequeue(wagon);
+    }
+
+    else{
+        sidings[from - 1].pop(wagon);
+    }
+    
+    if(to == TRACK_D) departed++;
+    else if(to == TRACK_L){
+        loop.enqueue(wagon);
+    } 
+
+    else{
+        sidings[to - 1].push(wagon);
+    } 
+
+    moves++;
+    return MOVE_OK;
     // TODO: If check(from, to) is not MOVE_OK, return it and change nothing.
     //  Otherwise take the wagon from 'from', put it on 'to' (for D: departed grows
     //  by one), count the move and return MOVE_OK.
-    (void)from;
-    (void)to;
-    return NO_SUCH_TRACK;
+    
 }
 
 // GIVEN. A is printed from the front, a siding from the bottom, L from the front.
