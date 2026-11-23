@@ -4,19 +4,44 @@
 
 void Dispatcher::cmdYard(const std::string &args)
 {
+    std::istringstream ss(args);
+    int k,c,q;
+    ss >> k >> c >> q;
+    yard = Yard(k,c,q);
+
+    std::cout << "Yard built: " <<  k << " siding(s) of capacity " << c << ", loop capacity " << q << "." << std::endl;
     // TODO: YARD <numSidings> <sidingCapacity> <loopCapacity>   (Section 4.1)
     //  A new yard replaces the old one (yard = Yard(k, c, q);).
     //   "Yard built: <k> siding(s) of capacity <c>, loop capacity <q>."
-    (void)args;
 }
 
 void Dispatcher::cmdTrain(const std::string &args)
 {
+    
+    if(!yard.isIdle()){
+        std::cout << "Error: The yard is not empty." << std::endl;
+        return;
+    }
+
+    std::istringstream ss(args);
+    int n;
+    ss >> n;
+
+    int* wagons = new int[n];
+    for(int i = 0; i < n; i++){
+        ss >> wagons[i];
+    }
+
+    yard.loadTrain(wagons,n);
+
+    delete[] wagons;
+
+    std::cout << "Train of " << n << "wagon(s) arrived." << std:: endl;
+
     // TODO: TRAIN <n> <w1> ... <wn>   (Section 4.2)
     //   - the yard is not idle -> "Error: The yard is not empty."
     //   - otherwise read the n wagon numbers into a dynamic array, load the train
     //     and free the array -> "Train of <n> wagon(s) arrived."
-    (void)args;
 }
 
 void Dispatcher::cmdMove(const std::string &args)
@@ -28,6 +53,42 @@ void Dispatcher::cmdMove(const std::string &args)
     parseTrack(fromName, from); // the input is well-formed, so both names are valid
     parseTrack(toName, to);
 
+    int wagon = 0;
+    yard.movable(from, wagon);
+    MoveResult res = yard.move(from, to);
+    
+    switch (res){
+    case MOVE_OK:
+        std::cout << "Moved " << wagon << " from " << fromName << " to " << toName << "." << std::endl;
+        if (yard.isAssembled())
+        {
+            std::cout << "Train assembled in " << yard.getMoves() << " move(s)." << std::endl;
+        }
+        break;
+
+    case NO_SUCH_TRACK:
+        if (!yard.hasTrack(from))
+            std::cout << "Error: No track " << fromName << "." << std::endl;
+        else
+            std::cout << "Error: No track " << toName << "." << std::endl;
+        break;
+
+    case ILLEGAL_MOVE:
+        std::cout << "Error: Cannot move from " << fromName << " to " << toName << "." << std::endl;
+        break;
+
+    case SOURCE_EMPTY:
+        std::cout << "Error: " << fromName << " is empty." << std::endl;
+        break;
+
+    case WRONG_WAGON:
+        std::cout << "Error: Wagon " << wagon << " cannot depart before wagon " << yard.nextWagon() << "." << std::endl;
+        break;
+
+    case TARGET_FULL:
+        std::cout << "Error: " << toName << " is full." << std::endl;
+        break;
+    }
     // TODO: MOVE <from> <to>   (Section 4.3). The two track numbers are in 'from' and 'to'.
     //  Make the move with yard.move and print one of:
     //    "Moved <w> from <from> to <to>."
