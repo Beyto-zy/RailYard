@@ -36,8 +36,8 @@ void Dispatcher::cmdTrain(const std::string &args)
 
     delete[] wagons;
 
-    std::cout << "Train of " << n << "wagon(s) arrived." << std:: endl;
-
+    std::cout << "Train of " << n << " wagon(s) arrived." << std::endl;
+    
     // TODO: TRAIN <n> <w1> ... <wn>   (Section 4.2)
     //   - the yard is not idle -> "Error: The yard is not empty."
     //   - otherwise read the n wagon numbers into a dynamic array, load the train
